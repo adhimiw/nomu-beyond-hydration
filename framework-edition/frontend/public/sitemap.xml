@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://drinkitnomu.com/</loc>
-    <lastmod>2026-11-19T00:00:00+05:30</lastmod>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
@@ -38,9 +39,14 @@
     </image:image>
   </url>
   <url>
-    <loc>https://drinkitnomu.com/fonts</loc>
-    <lastmod>2026-11-19T00:00:00+05:30</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
+    <loc>https://drinkitnomu.com/film.html</loc>
+    <lastmod>2026-12-14</lastmod>
+    <video:video>
+      <video:thumbnail_loc>https://drinkitnomu.com/img/nomu/nomu_film_poster.webp</video:thumbnail_loc>
+      <video:title>Four botanicals | The NOMU film</video:title>
+      <video:description>Close-ups of vetiver root, chamomile flowers, grapefruit and lemongrass lead to four bottles of NOMU botanical water.</video:description>
+      <video:content_loc>https://drinkitnomu.com/video/nomu_showcase.mp4</video:content_loc>
+      <video:duration>8</video:duration>
+    </video:video>
   </url>
 </urlset>
