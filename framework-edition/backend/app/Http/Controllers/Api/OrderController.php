@@ -18,10 +18,17 @@ class OrderController extends Controller
 
     public function store(StoreOrderRequest $request): JsonResponse
     {
-        $order = $this->orderService->createOrder(
-            $request->validated(),
-            $request->ip()
-        );
+        try {
+            $order = $this->orderService->createOrder(
+                $request->validated(),
+                $request->ip()
+            );
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'error' => 'Validation error',
+                'message' => $e->getMessage()
+            ], 422);
+        }
 
         return response()->json([
             'status' => 'success',

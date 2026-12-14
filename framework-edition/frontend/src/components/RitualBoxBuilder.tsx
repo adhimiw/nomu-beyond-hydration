@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FLAVORS, FLAVOR_KEYS, PACK_TIERS } from '../data/flavors';
+import { FLAVORS, FLAVOR_KEYS, PACK_TIERS, TRIAL_BOX_COMPOSITION, TRIAL_BOX_IMAGE } from '../data/flavors';
 import { CartItem, FlavorKey, PackKey } from '../types';
 
 interface RitualBoxBuilderProps {
@@ -26,13 +26,28 @@ export const RitualBoxBuilder: React.FC<RitualBoxBuilderProps> = ({
   useEffect(() => {
     if (controlledFlavor) {
       setSelectedFlavor(controlledFlavor);
+      setSelectedPack((prev) => (prev === 'trialBox' ? 'pack4' : prev));
     }
   }, [controlledFlavor]);
 
   const activeFlavorData = FLAVORS[selectedFlavor];
   const activePackData = PACK_TIERS[selectedPack];
+  const isTrialBoxSelected = selectedPack === 'trialBox';
 
   const handleAdd = () => {
+    if (isTrialBoxSelected) {
+      onAddToCart({
+        id: 'trialBox',
+        flavorKey: 'vetiver',
+        packKey: 'trialBox',
+        flavors: [...FLAVOR_KEYS],
+        quantity: qty,
+        unitPrice: activePackData.price,
+        bottlesPerPack: activePackData.bottlesCount
+      });
+      setQty(1);
+      return;
+    }
     const itemId = `${selectedFlavor}-${selectedPack}`;
     onAddToCart({
       id: itemId,
@@ -63,8 +78,12 @@ export const RitualBoxBuilder: React.FC<RitualBoxBuilderProps> = ({
           <div className="builder-viewport-card">
             <div className="builder-3d-stage" id="builder-3d-box">
               <img
-                src={activeFlavorData.packshotImage}
-                alt={`Selected NOMU ${activeFlavorData.name} Preview`}
+                src={isTrialBoxSelected ? TRIAL_BOX_IMAGE : activeFlavorData.packshotImage}
+                alt={
+                  isTrialBoxSelected
+                    ? `NOMU Trial Box: ${TRIAL_BOX_COMPOSITION} (4 bottles)`
+                    : `Selected NOMU ${activeFlavorData.name} Preview`
+                }
                 id="builder-preview-img"
                 className="builder-bottle-preview"
                 width={320}
@@ -74,7 +93,11 @@ export const RitualBoxBuilder: React.FC<RitualBoxBuilderProps> = ({
               />
             </div>
             <div className="builder-finish-selector">
-              <span className="builder-craft-badge">100% Whole Herb Infusion · Small-Batch India</span>
+              <span className="builder-craft-badge">
+                {isTrialBoxSelected
+                  ? 'Assorted Trial Box · 1 Bottle of Each Flavour (4 Total)'
+                  : '100% Whole Herb Infusion · Small-Batch India'}
+              </span>
             </div>
           </div>
 
@@ -84,13 +107,18 @@ export const RitualBoxBuilder: React.FC<RitualBoxBuilderProps> = ({
             <div className="pills-selector-grid" role="tablist" aria-label="Select Flavour" data-ui>
               {FLAVOR_KEYS.map((k) => {
                 const item = FLAVORS[k];
-                const isSelected = selectedFlavor === k;
+                const isSelected = !isTrialBoxSelected && selectedFlavor === k;
                 return (
                   <button
                     key={k}
                     type="button"
                     className={`choice-pill-btn ${isSelected ? 'is-active' : ''}`}
-                    onClick={() => setSelectedFlavor(k)}
+                    onClick={() => {
+                      setSelectedFlavor(k);
+                      if (selectedPack === 'trialBox') {
+                        setSelectedPack('pack4');
+                      }
+                    }}
                     role="tab"
                     aria-selected={isSelected}
                   >
@@ -101,24 +129,29 @@ export const RitualBoxBuilder: React.FC<RitualBoxBuilderProps> = ({
               })}
             </div>
 
-            <h3 className="step-title">2. Select pack tier for this blend</h3>
+            <h3 className="step-title">2. Select pack tier (Minimum order: 4 bottles)</h3>
             <div className="pills-selector-grid" style={{ gridTemplateColumns: '1fr', marginBottom: '1.25rem' }} data-ui>
               <button
                 type="button"
-                className={`pack-choice-btn ${selectedPack === 'single' ? 'is-active' : ''}`}
-                onClick={() => setSelectedPack('single')}
-              >
-                <span className="pack-choice-title">SINGLE BOTTLE · ₹40</span>
-                <span className="pack-choice-desc">1x 500ml Glass Bottle · Perfect discovery trial</span>
-              </button>
-              <button
-                type="button"
-                className={`pack-choice-btn ${selectedPack === 'pack4' || selectedPack === 'pack3' ? 'is-active' : ''}`}
+                className={`pack-choice-btn ${selectedPack === 'pack4' ? 'is-active' : ''}`}
                 onClick={() => setSelectedPack('pack4')}
               >
                 <span className="pack-choice-title">4-PACK RITUAL BOX · ₹160</span>
-                <span className="pack-choice-desc">4x 500ml Glass Bottles · 4-day daily wellness routine</span>
+                <span className="pack-choice-desc">
+                  4x 500ml {activeFlavorData.miniName || activeFlavorData.name} Glass Bottles · Minimum order (4-day wellness routine)
+                </span>
                 <span className="pack-choice-badge">POPULAR</span>
+              </button>
+              <button
+                type="button"
+                className={`pack-choice-btn ${selectedPack === 'trialBox' ? 'is-active' : ''}`}
+                onClick={() => setSelectedPack('trialBox')}
+              >
+                <span className="pack-choice-title">TRIAL BOX · ₹160</span>
+                <span className="pack-choice-desc">
+                  4x 500ml Glass Bottles · {TRIAL_BOX_COMPOSITION}
+                </span>
+                <span className="pack-choice-badge">ALL 4 FLAVOURS</span>
               </button>
               <button
                 type="button"
@@ -126,7 +159,9 @@ export const RitualBoxBuilder: React.FC<RitualBoxBuilderProps> = ({
                 onClick={() => setSelectedPack('pack12')}
               >
                 <span className="pack-choice-title">12-PACK PANTRY BOX · ₹480</span>
-                <span className="pack-choice-desc">12x 500ml Glass Bottles · Sustained daily ritual</span>
+                <span className="pack-choice-desc">
+                  12x 500ml {activeFlavorData.miniName || activeFlavorData.name} Glass Bottles · Sustained daily ritual
+                </span>
                 <span className="pack-choice-badge">DELIVERY WITHIN 10 DAYS</span>
               </button>
             </div>
@@ -178,12 +213,14 @@ export const RitualBoxBuilder: React.FC<RitualBoxBuilderProps> = ({
                   cart.map((item) => {
                     const flv = FLAVORS[item.flavorKey];
                     const pack = PACK_TIERS[item.packKey];
+                    const isTrial = item.packKey === 'trialBox';
+                    const itemLabel = isTrial ? 'Trial Box (All 4 Flavours)' : flv?.name;
                     return (
                       <div key={item.id} className="cart-item-row">
                         <div className="cart-item-info">
-                          <strong>{flv?.name}</strong>
+                          <strong>{itemLabel}</strong>
                           <span style={{ color: '#666', fontSize: '0.8125rem' }}>
-                            {' '}· {pack?.name} (×{item.quantity})
+                            {' '}· {isTrial ? TRIAL_BOX_COMPOSITION : pack?.name} (×{item.quantity})
                           </span>
                         </div>
                         <div className="cart-item-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -193,7 +230,7 @@ export const RitualBoxBuilder: React.FC<RitualBoxBuilderProps> = ({
                                 type="button"
                                 className="cart-inline-step-btn"
                                 onClick={() => onUpdateQuantity(item.id, -1)}
-                                aria-label="Decrease quantity"
+                                aria-label={`Decrease ${itemLabel}`}
                               >
                                 −
                               </button>
@@ -202,7 +239,7 @@ export const RitualBoxBuilder: React.FC<RitualBoxBuilderProps> = ({
                                 type="button"
                                 className="cart-inline-step-btn"
                                 onClick={() => onUpdateQuantity(item.id, 1)}
-                                aria-label="Increase quantity"
+                                aria-label={`Increase ${itemLabel}`}
                               >
                                 +
                               </button>
@@ -215,8 +252,8 @@ export const RitualBoxBuilder: React.FC<RitualBoxBuilderProps> = ({
                             type="button"
                             onClick={() => onRemoveFromCart(item.id)}
                             className="cart-inline-remove-btn"
-                            aria-label={`Remove ${flv?.name}`}
-                            title={`Remove ${flv?.name}`}
+                            aria-label={`Remove ${itemLabel}`}
+                            title={`Remove ${itemLabel}`}
                           >
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                               <line x1="18" y1="6" x2="6" y2="18" />

@@ -328,7 +328,7 @@ export const ShowcaseSection: React.FC<ShowcaseSectionProps> = ({
                         {/* Pricing & WhatsApp CTA (Rock-Solid Fixed Baseline) */}
                         <div className="carousel-stage-actions">
                           <span className="carousel-price-statement">
-                            SINGLE ₹{item.priceSingle} · 4-PACK ₹{item.pricePack4} · 12-PACK ₹{item.pricePack12}
+                            4-PACK ₹{item.pricePack4} · 12-PACK ₹{item.pricePack12} · TRIAL BOX ₹160
                           </span>
                           <button
                             type="button"
@@ -505,7 +505,7 @@ export const ShowcaseSection: React.FC<ShowcaseSectionProps> = ({
                       {/* CTA & WhatsApp Order */}
                       <div className="pillar-action-row">
                         <span className="pillar-price-tag">
-                          SINGLE ₹{item.priceSingle} · 4-PACK ₹{item.pricePack4} · 12-PACK ₹{item.pricePack12}
+                          4-PACK ₹{item.pricePack4} · 12-PACK ₹{item.pricePack12} · TRIAL BOX ₹160
                         </span>
                         <button
                           type="button"

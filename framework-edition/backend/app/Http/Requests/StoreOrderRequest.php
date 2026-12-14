@@ -21,10 +21,13 @@ class StoreOrderRequest extends FormRequest
             'delivery_address' => 'required|string|min:5|max:500',
             'notes' => 'nullable|string|max:300',
             'items' => 'required|array|min:1',
-            'items.*.flavor' => 'nullable|string|max:50',
+            'items.*.flavor' => 'nullable|string|max:120',
+            'items.*.packKey' => 'required|string|in:pack4,pack12,trialBox,trialbox',
+            'items.*.flavors' => 'required_if:items.*.packKey,trialBox,trialbox|array|size:4',
+            'items.*.flavors.*' => 'distinct|in:vetiver,chamomile,grapefruit,lemongrass',
             'items.*.quantity' => 'required|integer|min:1',
-            'items.*.bottles' => 'nullable|integer|min:1',
-            'total_bottles' => 'nullable|integer|min:1',
+            'items.*.bottles' => 'nullable|integer|min:4',
+            'total_bottles' => 'nullable|integer|min:4',
             '_hp_security_check' => 'nullable|max:0' // Honeypot must be empty
         ];
     }

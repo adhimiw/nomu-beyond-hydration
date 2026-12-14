@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CartItem, FlavorKey, PackKey, CouponValidationResponse } from '../types';
-import { FLAVORS, FLAVOR_KEYS, PACK_TIERS } from '../data/flavors';
+import { FLAVORS, FLAVOR_KEYS, MINIMUM_ORDER_BOTTLES, PACK_TIERS, TRIAL_BOX_COMPOSITION } from '../data/flavors';
 
 interface OrderModalProps {
   isOpen: boolean;
@@ -36,6 +36,17 @@ export const OrderModal: React.FC<OrderModalProps> = ({
   const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResponse | null>(null);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
   const [couponFeedback, setCouponFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -101,14 +112,26 @@ export const OrderModal: React.FC<OrderModalProps> = ({
   const handleAddPackFromModal = (fKey: FlavorKey, pKey: PackKey) => {
     if (onAddToCart) {
       const pData = PACK_TIERS[pKey];
-      onAddToCart({
-        id: `${fKey}-${pKey}`,
-        flavorKey: fKey,
-        packKey: pKey,
-        quantity: 1,
-        unitPrice: pData.price,
-        bottlesPerPack: pData.bottlesCount
-      });
+      if (pKey === 'trialBox') {
+        onAddToCart({
+          id: 'trialBox',
+          flavorKey: 'vetiver',
+          packKey: 'trialBox',
+          flavors: [...FLAVOR_KEYS],
+          quantity: 1,
+          unitPrice: pData.price,
+          bottlesPerPack: pData.bottlesCount
+        });
+      } else {
+        onAddToCart({
+          id: `${fKey}-${pKey}`,
+          flavorKey: fKey,
+          packKey: pKey,
+          quantity: 1,
+          unitPrice: pData.price,
+          bottlesPerPack: pData.bottlesCount
+        });
+      }
       setErrorMsg('');
     }
   };
@@ -117,7 +140,12 @@ export const OrderModal: React.FC<OrderModalProps> = ({
     e.preventDefault();
 
     if (cart.length === 0) {
-      setErrorMsg('Your ritual cart is empty. Please add at least one botanical pack to proceed.');
+      setErrorMsg('Your ritual cart is empty. Please add at least one 4-pack or Trial Box to proceed.');
+      return;
+    }
+
+    if (totalBottles < MINIMUM_ORDER_BOTTLES) {
+      setErrorMsg('Minimum order quantity is 4 bottles (₹160). Please select a 4-Pack Ritual Box or Trial Box.');
       return;
     }
 
@@ -144,9 +172,12 @@ export const OrderModal: React.FC<OrderModalProps> = ({
     const itemsSummary = cart.map((it) => {
       const flv = FLAVORS[it.flavorKey];
       const pck = PACK_TIERS[it.packKey];
+      const isTrial = it.packKey === 'trialBox';
       return {
-        flavor: flv.name,
+        flavor: isTrial ? `Trial Box (${TRIAL_BOX_COMPOSITION})` : flv.name,
         pack: pck.name,
+        packKey: it.packKey,
+        ...(isTrial ? { flavors: [...FLAVOR_KEYS] } : {}),
         quantity: it.quantity,
         bottles: it.bottlesPerPack * it.quantity,
         price: it.unitPrice * it.quantity
@@ -169,6 +200,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
     };
 
     // Await order capture in the backend database
+    let confirmedOrderRef = orderRef;
     setIsSubmitting(true);
     try {
       const response = await fetch(`${apiBaseUrl}/orders`, {
@@ -178,7 +210,14 @@ export const OrderModal: React.FC<OrderModalProps> = ({
       });
       if (response.ok) {
         const resData = await response.json();
-        console.log('Backend order captured successfully:', resData);
+        if (resData?.order_ref) {
+          confirmedOrderRef = resData.order_ref;
+        }
+      } else if (response.status === 422) {
+        const errData = await response.json().catch(() => null);
+        setErrorMsg(errData?.message || 'Unable to validate order options. Minimum order is 4 bottles (₹160).');
+        setIsSubmitting(false);
+        return;
       } else {
         console.warn('Backend responded with status:', response.status);
       }
@@ -191,7 +230,11 @@ export const OrderModal: React.FC<OrderModalProps> = ({
     // Construct formatted WhatsApp message
     let itemsText = '';
     itemsSummary.forEach((item) => {
-      itemsText += `• ${item.quantity}x ${item.pack} — ${item.flavor} (₹${item.price})\n`;
+      if (item.packKey === 'trialBox') {
+        itemsText += `• ${item.quantity}x TRIAL BOX (${item.bottles} Bottles: ${TRIAL_BOX_COMPOSITION}) — ₹${item.price}\n`;
+      } else {
+        itemsText += `• ${item.quantity}x ${item.pack} — ${item.flavor} (₹${item.price})\n`;
+      }
     });
 
     const notesLine = notes.trim() ? `• Notes: ${notes.trim()}\n` : '';
@@ -208,7 +251,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
 
     const waMessage =
 `*NOMU BOTANICAL RITUAL ORDER*
-Order Ref: ${orderRef}
+Order Ref: ${confirmedOrderRef}
 
 *Customer Details:*
 • Name: ${name.trim()}
@@ -263,6 +306,14 @@ Please confirm my order and share payment link / UPI instructions. Thank you!`;
                 Your cart is currently empty. Tap a blend below to add it:
               </p>
               <div className="modal-quick-add-grid">
+                <button
+                  type="button"
+                  className="modal-quick-add-chip"
+                  onClick={() => handleAddPackFromModal('vetiver', 'trialBox')}
+                >
+                  <span className="chip-dot" style={{ background: '#D01C1D' }} />
+                  <span>+ Trial Box (All 4 · ₹160)</span>
+                </button>
                 {FLAVOR_KEYS.map((fk) => {
                   const flv = FLAVORS[fk];
                   return (
@@ -284,13 +335,16 @@ Please confirm my order and share payment link / UPI instructions. Thank you!`;
               {cart.map((it) => {
                 const flv = FLAVORS[it.flavorKey];
                 const pck = PACK_TIERS[it.packKey];
+                const isTrial = it.packKey === 'trialBox';
+                const displayTitle = isTrial ? 'Trial Box (All 4 Flavours)' : flv?.name;
+                const displayPack = isTrial ? TRIAL_BOX_COMPOSITION : pck?.name.split('·')[0].trim();
                 return (
                   <div key={it.id} className="modal-summary-row">
                     <div className="modal-item-info">
-                      <span className="modal-item-dot" style={{ background: flv?.themeBg || '#D01C1D' }} />
+                      <span className="modal-item-dot" style={{ background: isTrial ? '#D01C1D' : (flv?.themeBg || '#D01C1D') }} />
                       <div className="modal-item-names">
-                        <strong className="modal-item-title">{flv?.name}</strong>
-                        <span className="modal-item-pack">{pck?.name.split('·')[0].trim()}</span>
+                        <strong className="modal-item-title">{displayTitle}</strong>
+                        <span className="modal-item-pack">{displayPack}</span>
                       </div>
                     </div>
 
@@ -301,7 +355,7 @@ Please confirm my order and share payment link / UPI instructions. Thank you!`;
                             type="button"
                             className="modal-qty-btn"
                             onClick={() => onUpdateQuantity(it.id, -1)}
-                            aria-label={`Decrease ${flv?.name}`}
+                            aria-label={`Decrease ${displayTitle}`}
                           >
                             −
                           </button>
@@ -310,7 +364,7 @@ Please confirm my order and share payment link / UPI instructions. Thank you!`;
                             type="button"
                             className="modal-qty-btn"
                             onClick={() => onUpdateQuantity(it.id, 1)}
-                            aria-label={`Increase ${flv?.name}`}
+                            aria-label={`Increase ${displayTitle}`}
                           >
                             +
                           </button>
@@ -324,8 +378,8 @@ Please confirm my order and share payment link / UPI instructions. Thank you!`;
                           type="button"
                           className="modal-remove-item-btn"
                           onClick={() => onRemoveFromCart(it.id)}
-                          aria-label={`Remove ${flv?.name}`}
-                          title={`Remove ${flv?.name}`}
+                          aria-label={`Remove ${displayTitle}`}
+                          title={`Remove ${displayTitle}`}
                         >
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                             <line x1="18" y1="6" x2="6" y2="18" />
@@ -347,6 +401,14 @@ Please confirm my order and share payment link / UPI instructions. Thank you!`;
                 <span className="modal-add-more-label">+ ADD OTHER PACKS</span>
               </div>
               <div className="modal-quick-add-grid">
+                <button
+                  type="button"
+                  className="modal-quick-add-chip"
+                  onClick={() => handleAddPackFromModal('vetiver', 'trialBox')}
+                >
+                  <span className="chip-dot" style={{ background: '#D01C1D' }} />
+                  <span>+ Trial Box (All 4 · ₹160)</span>
+                </button>
                 {FLAVOR_KEYS.map((fk) => {
                   const flv = FLAVORS[fk];
                   return (

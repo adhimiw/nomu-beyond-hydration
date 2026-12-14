@@ -3878,6 +3878,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   max-height: 90vh;
   overflow-y: auto;
   background-color: var(--warm-ivory);
+  color: var(--soft-black);
   border-radius: 18px;
   padding: 1.75rem;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28); /* taste-skill-ignore */

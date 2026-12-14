@@ -1,4 +1,4 @@
-import { FlavorItem, FlavorKey, PackTier } from '../types';
+import { FlavorItem, FlavorKey, PackKey, PackTier } from '../types';
 
 export const FLAVORS: Record<FlavorKey, FlavorItem> = {
   vetiver: {
@@ -25,9 +25,7 @@ export const FLAVORS: Record<FlavorKey, FlavorItem> = {
     mediaVideo: '/video/nomu_showcase.mp4',
     mediaPoster: '/img/nomu/nomu_film_poster.webp',
     ctaText: 'EXPLORE VETIVER →',
-    priceSingle: 40,
     pricePack4: 160,
-    pricePack3: 160,
     pricePack12: 480,
     tastingNotes: {
       top: 'Organic South Indian Vetiver (Khus) roots',
@@ -65,9 +63,7 @@ export const FLAVORS: Record<FlavorKey, FlavorItem> = {
     mediaVideo: '/video/nomu_showcase.mp4',
     mediaPoster: '/img/ingredients/chamomile_lavender_harvest.webp',
     ctaText: 'EXPLORE CHAMOMILE →',
-    priceSingle: 40,
     pricePack4: 160,
-    pricePack3: 160,
     pricePack12: 480,
     tastingNotes: {
       top: 'German chamomile flower blossoms',
@@ -105,9 +101,7 @@ export const FLAVORS: Record<FlavorKey, FlavorItem> = {
     mediaVideo: '/video/nomu_showcase.mp4',
     mediaPoster: '/img/ingredients/grapefruit_harvest.webp',
     ctaText: 'EXPLORE GRAPEFRUIT →',
-    priceSingle: 40,
     pricePack4: 160,
-    pricePack3: 160,
     pricePack12: 480,
     tastingNotes: {
       top: 'Ruby grapefruit citrus essence',
@@ -145,9 +139,7 @@ export const FLAVORS: Record<FlavorKey, FlavorItem> = {
     mediaVideo: '/video/nomu_showcase.mp4',
     mediaPoster: '/img/ingredients/lemongrass_harvest.webp',
     ctaText: 'EXPLORE LEMONGRASS →',
-    priceSingle: 40,
     pricePack4: 160,
-    pricePack3: 160,
     pricePack12: 480,
     tastingNotes: {
       top: 'Fresh crisp lemongrass stalks',
@@ -165,29 +157,27 @@ export const FLAVORS: Record<FlavorKey, FlavorItem> = {
 
 export const FLAVOR_KEYS: FlavorKey[] = ['vetiver', 'chamomile', 'grapefruit', 'lemongrass'];
 
-export const PACK_TIERS: Record<string, PackTier> = {
-  single: {
-    id: 'single',
-    name: 'SINGLE BOTTLE · ₹40',
-    price: 40,
-    bottlesCount: 1,
-    description: '1x 500ml Glass Bottle · Discovery trial'
-  },
+export const MINIMUM_ORDER_BOTTLES = 4;
+export const MINIMUM_ORDER_AMOUNT = 160;
+export const TRIAL_BOX_COMPOSITION = '1× Vetiver, 1× Chamomile, 1× Grapefruit, 1× Lemongrass';
+export const TRIAL_BOX_IMAGE = '/img/nomu/nomu_bottles_hero_real.webp';
+
+export const PACK_TIERS: Record<PackKey, PackTier> = {
   pack4: {
     id: 'pack4',
     name: '4-PACK RITUAL BOX · ₹160',
     price: 160,
     bottlesCount: 4,
-    description: '4x 500ml Glass Bottles · 4-day daily wellness routine',
+    description: '4x 500ml Glass Bottles · Minimum order (4-day daily wellness routine)',
     badge: 'POPULAR'
   },
-  pack3: {
-    id: 'pack4',
-    name: '4-PACK RITUAL BOX · ₹160',
+  trialBox: {
+    id: 'trialBox',
+    name: 'TRIAL BOX · ₹160',
     price: 160,
     bottlesCount: 4,
-    description: '4x 500ml Glass Bottles · 4-day daily wellness routine',
-    badge: 'POPULAR'
+    description: '4x 500ml Glass Bottles · 1 each of Vetiver, Chamomile, Grapefruit & Lemongrass',
+    badge: 'ALL 4 FLAVOURS'
   },
   pack12: {
     id: 'pack12',

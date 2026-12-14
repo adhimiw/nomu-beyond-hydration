@@ -746,33 +746,77 @@ if ($method === 'POST' && $pathInfo === '/orders') {
     $address = htmlspecialchars(trim((string)($input['delivery_address'] ?? '')), ENT_QUOTES, 'UTF-8');
     $notes = isset($input['notes']) ? htmlspecialchars(trim((string)$input['notes']), ENT_QUOTES, 'UTF-8') : null;
     $items = is_array($input['items'] ?? null) ? $input['items'] : [];
-    
-    // Authoritative Nomu catalog pack definitions: 1, 4, or 12 bottles per pack (CWE-602).
-    // Client bottle counts and prices are strictly derived from authoritative definitions.
+    if (empty($items)) {
+        http_response_code(422);
+        echo json_encode(['error' => 'Validation error', 'message' => 'Please add at least one pack (minimum order: 4 bottles / ₹160).']);
+        exit;
+    }
+
+    // Authoritative Nomu catalog pack definitions: 4-Pack (min order), Trial Box (1 of each flavour), or 12-Pack (CWE-602).
+    // Single-bottle (Rs 40) orders are disallowed; client prices and bottle counts are strictly server-derived.
     $canonicalPacks = [
-        'single' => 1,
-        'pack4'  => 4,
-        'pack3'  => 4,
-        'pack12' => 12,
+        'pack4'    => 4,
+        'pack12'   => 12,
+        'trialbox' => 4,
     ];
+    $canonicalFlavors = ['vetiver', 'chamomile', 'grapefruit', 'lemongrass'];
 
     $calculatedBottles = 0;
     $calculatedGross = 0.0;
     foreach ($items as &$it) {
-        $qty = max(1, (int)($it['quantity'] ?? 1));
+        if (!is_array($it)) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Validation error', 'message' => 'Invalid item entry in order.']);
+            exit;
+        }
+        $qty = (int)($it['quantity'] ?? 0);
         $packKey = strtolower(trim((string)($it['packKey'] ?? $it['pack_key'] ?? '')));
-        if (isset($canonicalPacks[$packKey])) {
-            $bottlesPerPack = $canonicalPacks[$packKey];
-        } else {
+        if ($packKey === '') {
             $packStr = strtolower((string)($it['pack'] ?? ''));
-            if (strpos($packStr, '12') !== false) {
-                $bottlesPerPack = 12;
-            } elseif (strpos($packStr, '4') !== false || strpos($packStr, '3') !== false) {
-                $bottlesPerPack = 4;
-            } else {
-                $bottlesPerPack = 1;
+            if (strpos($packStr, 'trial') !== false) {
+                $packKey = 'trialbox';
+            } elseif (strpos($packStr, '12-pack') !== false || strpos($packStr, '12 pack') !== false || strpos($packStr, 'pantry') !== false) {
+                $packKey = 'pack12';
+            } elseif (strpos($packStr, '4-pack') !== false || strpos($packStr, '4 pack') !== false || strpos($packStr, 'ritual box') !== false) {
+                $packKey = 'pack4';
             }
         }
+
+        if ($qty < 1 || $qty > 500 || !isset($canonicalPacks[$packKey])) {
+            http_response_code(422);
+            echo json_encode([
+                'error' => 'Validation error',
+                'message' => 'Minimum order quantity is 4 bottles (₹160). Valid options are 4-Pack Ritual Box, Trial Box, or 12-Pack Pantry Box.'
+            ]);
+            exit;
+        }
+
+        if ($packKey === 'trialbox') {
+            $submittedFlavors = is_array($it['flavors'] ?? null) ? $it['flavors'] : [];
+            $normFlavors = array_map(fn($f) => is_string($f) ? strtolower(trim($f)) : '', $submittedFlavors);
+            $sortedSubmitted = array_values(array_unique(array_filter($normFlavors, fn($f) => $f !== '')));
+            $sortedCanonical = $canonicalFlavors;
+            sort($sortedSubmitted);
+            sort($sortedCanonical);
+            if (count($submittedFlavors) !== 4 || $sortedSubmitted !== $sortedCanonical) {
+                http_response_code(422);
+                echo json_encode([
+                    'error' => 'Validation error',
+                    'message' => 'Trial Box must contain 4 bottles: 1 Vetiver, 1 Chamomile, 1 Grapefruit, and 1 Lemongrass.'
+                ]);
+                exit;
+            }
+            $it['packKey'] = 'trialBox';
+            $it['flavors'] = $canonicalFlavors;
+            $it['flavor'] = 'Trial Box (1x Vetiver, 1x Chamomile, 1x Grapefruit, 1x Lemongrass)';
+            $it['pack'] = 'TRIAL BOX · ₹160';
+        } else {
+            $it['packKey'] = $packKey;
+            $it['flavor'] = strip_tags(trim((string)($it['flavor'] ?? 'NOMU Botanical Blend')));
+            $it['pack'] = $packKey === 'pack12' ? '12-PACK PANTRY BOX · ₹480' : '4-PACK RITUAL BOX · ₹160';
+        }
+
+        $bottlesPerPack = $canonicalPacks[$packKey];
         $lineBottles = $qty * $bottlesPerPack;
         $linePrice = (float)($lineBottles * 40.0);
 
@@ -786,14 +830,23 @@ if ($method === 'POST' && $pathInfo === '/orders') {
         $calculatedGross += $linePrice;
     }
     unset($it);
-    
-    $totalBottles = max(1, $calculatedBottles);
+
+    if ($calculatedBottles < 4 || $calculatedGross < 160.0) {
+        http_response_code(422);
+        echo json_encode([
+            'error' => 'Validation error',
+            'message' => 'Minimum order quantity is 4 bottles (₹160).'
+        ]);
+        exit;
+    }
+
+    $totalBottles = $calculatedBottles;
     $grossTotal = (float)($totalBottles * 40.0);
     $totalAmount = $grossTotal;
     // Always generate an authoritative unique order reference on the server to prevent replay/duplicate collisions (CWE-841)
     $orderRef = 'NOMU-' . strtoupper(substr(bin2hex(random_bytes(5)), 0, 10));
 
-    if (empty($name) || strlen($phone) !== 10 || !$email || empty($address) || empty($items)) {
+    if (empty($name) || strlen($phone) !== 10 || !$email || empty($address)) {
         http_response_code(422);
         echo json_encode(['error' => 'Validation error', 'message' => 'Please provide valid Name, 10-digit Phone, Email, Delivery Address, and at least one item.']);
         exit;

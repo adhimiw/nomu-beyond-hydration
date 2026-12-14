@@ -37,15 +37,13 @@ export interface FlavorItem {
   mediaVideo?: string;
   mediaPoster?: string;
   ctaText: string;
-  priceSingle: number;
   pricePack4: number;
   pricePack12: number;
-  pricePack3?: number;
   tastingNotes: TastingNotes;
   meters: TastingMeters;
 }
 
-export type PackKey = 'single' | 'pack4' | 'pack12' | 'pack3';
+export type PackKey = 'pack4' | 'pack12' | 'trialBox';
 
 export interface PackTier {
   id: PackKey;
@@ -57,9 +55,10 @@ export interface PackTier {
 }
 
 export interface CartItem {
-  id: string; // e.g. 'vetiver-pack3'
+  id: string; // e.g. 'vetiver-pack4' or 'trialBox'
   flavorKey: FlavorKey;
   packKey: PackKey;
+  flavors?: FlavorKey[];
   quantity: number;
   unitPrice: number;
   bottlesPerPack: number;
@@ -68,6 +67,8 @@ export interface CartItem {
 export interface OrderItemSummary {
   flavor: string;
   pack: string;
+  packKey: PackKey;
+  flavors?: FlavorKey[];
   quantity: number;
   bottles: number;
   price: number;
